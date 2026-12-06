@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <link rel="stylesheet" href="weather.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-cloud-sun"></i> Weather Dashboard</h1>
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="Enter city name...">
+                <button id="search-button"><i class="fas fa-search"></i></button>
+                <button id="geolocation-button" title="Use your current location"><i class="fas fa-map-marker-alt"></i></button>
+            </div>
+        </header>
+
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+        </div>
+
+        <main id="main-content" class="hidden">
+            <section class="current-weather">
+                <div class="weather-header">
+                    <div>
+                        <h2 id="city-name">City Name</h2>
+                        <p id="current-date">Date</p>
+                    </div>
+                    <div class="units-toggle">
+                        <button class="active" id="celsius">°C</button>
+                        <button id="fahrenheit">°F</button>
+                    </div>
+                </div>
+                
+                <div class="weather-info">
+                    <div class="temp-container">
+                        <img id="weather-icon" src="" alt="Weather icon">
+                        <div class="temperature">
+                            <h2 id="temperature">--</h2>
+                            <p id="weather-description">Description</p>
+                        </div>
+                    </div>
+                    <div class="details">
+                        <div class="detail-item">
+                            <i class="fas fa-temperature-high"></i>
+                            <div>
+                                <p>Feels Like</p>
+                                <p id="feels-like">--</p>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-tint"></i>
+                            <div>
+                                <p>Humidity</p>
+                                <p id="humidity">--</p>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-wind"></i>
+                            <div>
+                                <p>Wind</p>
+                                <p id="wind-speed">--</p>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-compress-arrows-alt"></i>
+                            <div>
+                                <p>Pressure</p>
+                                <p id="pressure">--</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="forecast">
+                <h3>5-Day Forecast</h3>
+                <div class="forecast-container" id="forecast-container">
+                    <!-- Forecast items will be inserted here by JavaScript -->
+                </div>
+            </section>
+
+            <section class="historical-data">
+                <h3>Temperature Trend (24h)</h3>
+                <div class="chart-container">
+                    <canvas id="temperature-chart"></canvas>
+                </div>
+            </section>
+
+            <section class="additional-info">
+                <div class="info-card">
+                    <h4>Sunrise & Sunset</h4>
+                    <div class="sun-times">
+                        <div>
+                            <i class="fas fa-sunrise"></i>
+                            <p id="sunrise-time">--:--</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-sunset"></i>
+                            <p id="sunset-time">--:--</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <h4>Air Quality</h4>
+                    <div class="air-quality">
+                        <div class="aqi-meter">
+                            <div id="aqi-indicator"></div>
+                        </div>
+                        <p id="aqi-level">Good</p>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <h4>UV Index</h4>
+                    <div class="uv-index">
+                        <div class="uv-meter">
+                            <div id="uv-indicator"></div>
+                        </div>
+                        <p id="uv-level">Low</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div id="error-message" class="error-message hidden">
+            <i class="fas fa-exclamation-circle"></i>
+            <p>Unable to fetch weather data. Please check the city name and try again.</p>
+        </div>
+    </div>
+
+    <footer>
+        <p>Weather Dashboard &copy; 2025 | Using OpenWeather API</p>
+    </footer>
+
+    <script src="weather.js"></script>
+</body>
+</html>
