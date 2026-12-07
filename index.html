@@ -1,141 +1,107 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weather Dashboard</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <meta name="description" content="A clear, friendly weather forecast for wherever you are.">
+  <title>Weather — a little more in the forecast</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkR4j8mB3y1N6c6kC6Q6V2KQ==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="style.css">
+  <script src="weather.js" defer></script>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1><i class="fas fa-cloud-sun"></i> Weather Dashboard</h1>
-            <div class="search-container">
-                <input type="text" id="search-input" placeholder="Enter city name...">
-                <button id="search-button"><i class="fas fa-search"></i></button>
-                <button id="geolocation-button" title="Use your current location"><i class="fas fa-map-marker-alt"></i></button>
-            </div>
-        </header>
-
-        <div class="loader" id="loader">
-            <div class="spinner"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Weather home">
+        <span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-cloud-sun"></i></span>
+        <span>weather<span class="brand-period">.</span></span>
+      </a>
+      <form class="search-form" id="search-form" role="search">
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <label class="sr-only" for="search-input">Search for a city</label>
+        <input id="search-input" name="city" type="search" placeholder="Search a city…" autocomplete="off" required>
+        <button class="search-submit" type="submit" aria-label="Search"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+      </form>
+      <div class="top-actions">
+        <button class="icon-button location-button" id="geolocation-button" type="button" aria-label="Use my current location" title="Use my location"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i></button>
+        <div class="unit-toggle" role="group" aria-label="Temperature units">
+          <button id="celsius" type="button" class="active" aria-pressed="true">°C</button>
+          <button id="fahrenheit" type="button" aria-pressed="false">°F</button>
         </div>
+      </div>
+    </header>
 
-        <main id="main-content" class="hidden">
-            <section class="current-weather">
-                <div class="weather-header">
-                    <div>
-                        <h2 id="city-name">City Name</h2>
-                        <p id="current-date">Date</p>
-                    </div>
-                    <div class="units-toggle">
-                        <button class="active" id="celsius">°C</button>
-                        <button id="fahrenheit">°F</button>
-                    </div>
-                </div>
-                
-                <div class="weather-info">
-                    <div class="temp-container">
-                        <img id="weather-icon" src="" alt="Weather icon">
-                        <div class="temperature">
-                            <h2 id="temperature">--</h2>
-                            <p id="weather-description">Description</p>
-                        </div>
-                    </div>
-                    <div class="details">
-                        <div class="detail-item">
-                            <i class="fas fa-temperature-high"></i>
-                            <div>
-                                <p>Feels Like</p>
-                                <p id="feels-like">--</p>
-                            </div>
-                        </div>
-                        <div class="detail-item">
-                            <i class="fas fa-tint"></i>
-                            <div>
-                                <p>Humidity</p>
-                                <p id="humidity">--</p>
-                            </div>
-                        </div>
-                        <div class="detail-item">
-                            <i class="fas fa-wind"></i>
-                            <div>
-                                <p>Wind</p>
-                                <p id="wind-speed">--</p>
-                            </div>
-                        </div>
-                        <div class="detail-item">
-                            <i class="fas fa-compress-arrows-alt"></i>
-                            <div>
-                                <p>Pressure</p>
-                                <p id="pressure">--</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+    <section class="saved-row" aria-label="Saved places">
+      <span class="saved-label"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Saved</span>
+      <div id="favorites-list" class="favorites-list"></div>
+      <span id="saved-empty" class="saved-empty">Save a place you check often</span>
+    </section>
 
-            <section class="forecast">
-                <h3>5-Day Forecast</h3>
-                <div class="forecast-container" id="forecast-container">
-                    <!-- Forecast items will be inserted here by JavaScript -->
-                </div>
-            </section>
-
-            <section class="historical-data">
-                <h3>Temperature Trend (24h)</h3>
-                <div class="chart-container">
-                    <canvas id="temperature-chart"></canvas>
-                </div>
-            </section>
-
-            <section class="additional-info">
-                <div class="info-card">
-                    <h4>Sunrise & Sunset</h4>
-                    <div class="sun-times">
-                        <div>
-                            <i class="fas fa-sunrise"></i>
-                            <p id="sunrise-time">--:--</p>
-                        </div>
-                        <div>
-                            <i class="fas fa-sunset"></i>
-                            <p id="sunset-time">--:--</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="info-card">
-                    <h4>Air Quality</h4>
-                    <div class="air-quality">
-                        <div class="aqi-meter">
-                            <div id="aqi-indicator"></div>
-                        </div>
-                        <p id="aqi-level">Good</p>
-                    </div>
-                </div>
-                <div class="info-card">
-                    <h4>UV Index</h4>
-                    <div class="uv-index">
-                        <div class="uv-meter">
-                            <div id="uv-indicator"></div>
-                        </div>
-                        <p id="uv-level">Low</p>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <div id="error-message" class="error-message hidden">
-            <i class="fas fa-exclamation-circle"></i>
-            <p>Unable to fetch weather data. Please check the city name and try again.</p>
-        </div>
+    <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
+    <div id="error-message" class="error-message hidden" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span id="error-text">We couldn't load the weather.</span>
+      <button id="retry-button" type="button">Try again</button>
     </div>
 
-    <footer>
-        <p>Weather Dashboard &copy; 2025 | Using OpenWeather API</p>
-    </footer>
+    <div id="loader" class="loader hidden" aria-label="Loading weather" role="status">
+      <span class="loader-orb"></span><span>Checking the sky…</span>
+    </div>
 
-    <script src="weather.js"></script>
+    <main id="main-content" class="dashboard hidden" aria-busy="false">
+      <section id="weather-hero" class="weather-hero" data-condition="clear" aria-labelledby="city-name">
+        <div class="hero-copy">
+          <div class="location-line"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="location-label">Your location</span><button id="favorite-button" class="favorite-button" type="button" aria-label="Save this place" title="Save this place"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button></div>
+          <h1 id="city-name">Nairobi</h1>
+          <p id="current-date" class="hero-date">Today</p>
+          <div class="hero-temperature"><span id="temperature">--°</span><div class="hero-condition"><span id="weather-description">Loading weather</span><span class="feels-line">Feels like <span id="feels-like">--°</span></span></div></div>
+          <p id="weather-advice" class="weather-advice"></p>
+        </div>
+        <div class="hero-art" aria-hidden="true"><i id="weather-icon" class="fa-solid fa-sun"></i></div>
+        <div class="hero-footer"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> Local time <strong id="local-time">--:--</strong></span><span id="updated-at">Updated just now</span></div>
+      </section>
+
+      <section class="section-block hourly-section" aria-labelledby="hourly-title">
+        <div class="section-heading"><div><p class="eyebrow">YOUR DAY, AT A GLANCE</p><h2 id="hourly-title">Hourly forecast</h2></div><span class="section-note">Next 24 hours</span></div>
+        <div id="hourly-container" class="hourly-list" aria-live="polite"></div>
+      </section>
+
+      <div class="content-grid">
+        <section class="panel forecast-panel" aria-labelledby="forecast-title">
+          <div class="section-heading"><div><p class="eyebrow">PLAN AHEAD</p><h2 id="forecast-title">5-day forecast</h2></div><i class="fa-regular fa-calendar-days heading-icon" aria-hidden="true"></i></div>
+          <div id="forecast-container" class="forecast-list"></div>
+        </section>
+        <div class="side-panels">
+          <section class="panel details-panel" aria-labelledby="details-title">
+            <div class="section-heading"><div><p class="eyebrow">RIGHT NOW</p><h2 id="details-title">Weather details</h2></div><i class="fa-solid fa-sliders heading-icon" aria-hidden="true"></i></div>
+            <div class="detail-grid">
+              <article class="detail-card"><span class="detail-icon humidity-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><div><span class="detail-label">Humidity</span><strong id="humidity">--%</strong></div></article>
+              <article class="detail-card"><span class="detail-icon wind-icon"><i class="fa-solid fa-wind" aria-hidden="true"></i></span><div><span class="detail-label">Wind</span><strong id="wind-speed">--</strong></div></article>
+              <article class="detail-card"><span class="detail-icon rain-icon"><i class="fa-solid fa-cloud-rain" aria-hidden="true"></i></span><div><span class="detail-label">Rain chance</span><strong id="rain-chance">--%</strong></div></article>
+              <article class="detail-card"><span class="detail-icon pressure-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span><div><span class="detail-label">Pressure</span><strong id="pressure">-- hPa</strong></div></article>
+            </div>
+            <div class="sun-times">
+              <div><span class="sun-icon sunrise"><i class="fa-solid fa-sun" aria-hidden="true"></i></span><span><small>Sunrise</small><strong id="sunrise-time">--:--</strong></span></div>
+              <span class="sun-divider" aria-hidden="true"></span>
+              <div><span class="sun-icon sunset"><i class="fa-solid fa-moon" aria-hidden="true"></i></span><span><small>Sunset</small><strong id="sunset-time">--:--</strong></span></div>
+            </div>
+          </section>
+          <section class="panel air-panel" aria-labelledby="air-title">
+            <div class="section-heading"><div><p class="eyebrow">BREATHE EASY</p><h2 id="air-title">Air quality</h2></div><span class="air-badge" id="aqi-level">Loading</span></div>
+            <div class="air-reading"><strong id="aqi-value">--</strong><span>US AQI</span></div>
+            <div class="aqi-track" aria-hidden="true"><span id="aqi-indicator"></span></div>
+            <div class="air-footer"><span>PM2.5</span><strong id="pm25">-- μg/m³</strong><span>PM10</span><strong id="pm10">-- μg/m³</strong></div>
+            <p id="air-note" class="air-note">Air quality readings are estimates.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer"><span>Weather for wherever you are.</span><span>Forecast data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Open data, no API key required</span></footer>
+  </div>
 </body>
 </html>

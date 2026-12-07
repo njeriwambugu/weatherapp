@@ -1,445 +1,357 @@
-// API key for OpenWeather API - normally would be stored securely in environment variables
-// This is a placeholder, you'll need to replace it with your own API key from OpenWeatherMap
-const API_KEY = 'YOUR_OPENWEATHER_API_KEY';
+'use strict';
 
-// DOM elements
-const searchInput = document.getElementById('search-input');
-const searchButton = document.getElementById('search-button');
-const geolocationButton = document.getElementById('geolocation-button');
-const cityName = document.getElementById('city-name');
-const currentDate = document.getElementById('current-date');
-const weatherIcon = document.getElementById('weather-icon');
-const temperature = document.getElementById('temperature');
-const weatherDescription = document.getElementById('weather-description');
-const feelsLike = document.getElementById('feels-like');
-const humidity = document.getElementById('humidity');
-const windSpeed = document.getElementById('wind-speed');
-const pressure = document.getElementById('pressure');
-const sunriseTime = document.getElementById('sunrise-time');
-const sunsetTime = document.getElementById('sunset-time');
-const forecastContainer = document.getElementById('forecast-container');
-const loader = document.getElementById('loader');
-const mainContent = document.getElementById('main-content');
-const errorMessage = document.getElementById('error-message');
-const celsiusBtn = document.getElementById('celsius');
-const fahrenheitBtn = document.getElementById('fahrenheit');
-const aqiIndicator = document.getElementById('aqi-indicator');
-const aqiLevel = document.getElementById('aqi-level');
-const uvIndicator = document.getElementById('uv-indicator');
-const uvLevel = document.getElementById('uv-level');
+// Open-Meteo provides free, keyless forecast, geocoding, and air-quality APIs.
+const API = {
+  geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
+  forecast: 'https://api.open-meteo.com/v1/forecast',
+  airQuality: 'https://air-quality-api.open-meteo.com/v1/air-quality'
+};
+const FAVORITES_KEY = 'weather-dashboard-favorites-v1';
+const $ = (id) => document.getElementById(id);
+const elements = {
+  form: $('search-form'), search: $('search-input'), locate: $('geolocation-button'),
+  celsius: $('celsius'), fahrenheit: $('fahrenheit'), loader: $('loader'), main: $('main-content'),
+  error: $('error-message'), errorText: $('error-text'), retry: $('retry-button'), status: $('status-message'),
+  city: $('city-name'), location: $('location-label'), date: $('current-date'), temperature: $('temperature'),
+  description: $('weather-description'), feels: $('feels-like'), icon: $('weather-icon'), hero: $('weather-hero'),
+  advice: $('weather-advice'), localTime: $('local-time'), updated: $('updated-at'), favorite: $('favorite-button'),
+  favorites: $('favorites-list'), savedEmpty: $('saved-empty'), hourly: $('hourly-container'), forecast: $('forecast-container'),
+  humidity: $('humidity'), wind: $('wind-speed'), rain: $('rain-chance'), pressure: $('pressure'),
+  sunrise: $('sunrise-time'), sunset: $('sunset-time'), aqi: $('aqi-value'), aqiLevel: $('aqi-level'),
+  aqiIndicator: $('aqi-indicator'), pm25: $('pm25'), pm10: $('pm10'), airNote: $('air-note')
+};
+let unit = 'celsius';
+let selectedPlace = { name: 'Nairobi', country: 'Kenya', latitude: -1.2864, longitude: 36.8172 };
+let activeRequest = 0;
+let refreshTimer;
+let airQualityAvailable = false;
 
-// Variables to store weather data
-let currentWeatherData = null;
-let currentUnit = 'metric'; // Default temperature unit (metric = Celsius)
+const weatherTypes = [
+  { codes: [0], label: 'Clear sky', icon: 'fa-sun', condition: 'clear' },
+  { codes: [1], label: 'Mainly clear', icon: 'fa-cloud-sun', condition: 'clear' },
+  { codes: [2], label: 'Partly cloudy', icon: 'fa-cloud-sun', condition: 'cloudy' },
+  { codes: [3], label: 'Overcast', icon: 'fa-cloud', condition: 'cloudy' },
+  { codes: [45, 48], label: 'Foggy', icon: 'fa-smog', condition: 'fog' },
+  { codes: [51, 53, 55, 56, 57], label: 'Drizzle', icon: 'fa-cloud-rain', condition: 'drizzle' },
+  { codes: [61, 63, 65, 66, 67, 80, 81, 82], label: 'Rain showers', icon: 'fa-cloud-showers-heavy', condition: 'rain' },
+  { codes: [71, 73, 75, 77, 85, 86], label: 'Snowfall', icon: 'fa-snowflake', condition: 'snow' },
+  { codes: [95, 96, 99], label: 'Thunderstorms', icon: 'fa-cloud-bolt', condition: 'storm' }
+];
 
-// Chart instance
-let temperatureChart = null;
-
-// Event listeners
-document.addEventListener('DOMContentLoaded', () => {
-    // When the page loads, try to get weather for user's location
-    getUserLocation();
-    
-    // Event listeners for search and unit conversion
-    searchButton.addEventListener('click', handleSearch);
-    searchInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') handleSearch();
-    });
-    geolocationButton.addEventListener('click', getUserLocation);
-    celsiusBtn.addEventListener('click', () => changeUnit('metric'));
-    fahrenheitBtn.addEventListener('click', () => changeUnit('imperial'));
-});
-
-// Function to handle search
-function handleSearch() {
-    const city = searchInput.value.trim();
-    if (city) {
-        getWeatherByCity(city);
-    }
+function weatherFor(code, isDay = true) {
+  const match = weatherTypes.find((type) => type.codes.includes(Number(code)));
+  if (!match) return { label: 'Weather conditions', icon: isDay ? 'fa-cloud-sun' : 'fa-cloud-moon', condition: 'cloudy' };
+  if (Number(code) === 0 && !isDay) return { ...match, icon: 'fa-moon' };
+  return match;
 }
 
-// Function to get user's location
-function getUserLocation() {
-    showLoader();
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const { latitude, longitude } = position.coords;
-                getWeatherByCoordinates(latitude, longitude);
-            },
-            (error) => {
-                console.error('Error getting location:', error);
-                hideLoader();
-                showError('Unable to get your location. Please search for a city instead.');
-                // Default to a popular city if geolocation fails
-                getWeatherByCity('London');
-            }
-        );
-    } else {
-        hideLoader();
-        showError('Geolocation is not supported by your browser. Please search for a city.');
-        // Default to a popular city if geolocation is not supported
-        getWeatherByCity('London');
-    }
+function temperatureUnit() { return unit === 'celsius' ? '°C' : '°F'; }
+function formatTemperature(value) { return Number.isFinite(value) ? `${Math.round(value)}°` : '—'; }
+function formatClock(value) {
+  if (!value) return '—:—';
+  const time = String(value).split('T').pop();
+  const [hours, minutes] = time.split(':').map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return '—:—';
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+}
+function weekday(value, options = { weekday: 'short' }) {
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, options);
+}
+function safeNumber(value, decimals = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(decimals) : '—';
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
-// Function to get weather by city name
-async function getWeatherByCity(city) {
-    showLoader();
-    hideError();
-    
-    try {
-        // Get current weather
-        const weatherResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=${currentUnit}&appid=${API_KEY}`
-        );
-        
-        if (!weatherResponse.ok) {
-            throw new Error('City not found');
-        }
-        
-        const weatherData = await weatherResponse.json();
-        
-        // Get 5-day forecast
-        const forecastResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/forecast?q=${city}&units=${currentUnit}&appid=${API_KEY}`
-        );
-        
-        if (!forecastResponse.ok) {
-            throw new Error('Forecast data not available');
-        }
-        
-        const forecastData = await forecastResponse.json();
-        
-        // Get air quality data
-        const { lat, lon } = weatherData.coord;
-        const airQualityResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${API_KEY}`
-        );
-        
-        if (!airQualityResponse.ok) {
-            throw new Error('Air quality data not available');
-        }
-        
-        const airQualityData = await airQualityResponse.json();
-        
-        // Get UV index and hourly data
-        const oneCallResponse = await fetch(
-            `https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lon}&units=${currentUnit}&exclude=minutely,alerts&appid=${API_KEY}`
-        );
-        
-        let oneCallData = null;
-        if (oneCallResponse.ok) {
-            oneCallData = await oneCallResponse.json();
-        }
-        
-        // Update UI with all the data
-        updateUI(weatherData, forecastData, airQualityData, oneCallData);
-        
-    } catch (error) {
-        console.error('Error fetching weather data:', error);
-        showError('Unable to fetch weather data. Please check the city name and try again.');
-    } finally {
-        hideLoader();
-    }
+async function getJson(url, signal) {
+  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    if (response.status === 429) throw new Error('The weather service is busy right now. Please try again in a moment.');
+    throw new Error(`Weather service returned an error (${response.status}). Please try again.`);
+  }
+  return response.json();
 }
 
-// Function to get weather by coordinates
-function getWeatherByCoordinates(lat, lon) {
-    showLoader();
-    hideError();
-    
-    // Use reverse geocoding to get city name
-    fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${API_KEY}`)
-        .then(response => response.json())
-        .then(data => {
-            if (data && data.length > 0) {
-                const cityName = data[0].name;
-                searchInput.value = cityName;
-                getWeatherByCity(cityName);
-            } else {
-                // If reverse geocoding fails, get weather directly by coordinates
-                getWeatherDataByCoords(lat, lon);
-            }
-        })
-        .catch(error => {
-            console.error('Error with reverse geocoding:', error);
-            getWeatherDataByCoords(lat, lon);
-        });
+function setLoading(loading) {
+  elements.loader.classList.toggle('hidden', !loading);
+  elements.main.setAttribute('aria-busy', String(loading));
+  if (loading && elements.main.classList.contains('hidden')) elements.loader.classList.remove('hidden');
 }
-
-// Function to get weather data directly by coordinates
-async function getWeatherDataByCoords(lat, lon) {
-    try {
-        // Get current weather
-        const weatherResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=${currentUnit}&appid=${API_KEY}`
-        );
-        
-        if (!weatherResponse.ok) {
-            throw new Error('Weather data not available');
-        }
-        
-        const weatherData = await weatherResponse.json();
-        searchInput.value = weatherData.name;
-        
-        // Continue with forecast and other data
-        getWeatherByCity(weatherData.name);
-        
-    } catch (error) {
-        console.error('Error fetching weather by coordinates:', error);
-        hideLoader();
-        showError('Unable to fetch weather data for your location.');
-    }
-}
-
-// Function to update UI with weather data
-function updateUI(weatherData, forecastData, airQualityData, oneCallData) {
-    // Store the current weather data
-    currentWeatherData = weatherData;
-    
-    // Update current weather section
-    cityName.textContent = `${weatherData.name}, ${weatherData.sys.country}`;
-    currentDate.textContent = formatDate(new Date());
-    weatherIcon.src = `https://openweathermap.org/img/wn/${weatherData.weather[0].icon}@2x.png`;
-    temperature.textContent = `${Math.round(weatherData.main.temp)}°${currentUnit === 'metric' ? 'C' : 'F'}`;
-    weatherDescription.textContent = weatherData.weather[0].description;
-    feelsLike.textContent = `${Math.round(weatherData.main.feels_like)}°${currentUnit === 'metric' ? 'C' : 'F'}`;
-    humidity.textContent = `${weatherData.main.humidity}%`;
-    windSpeed.textContent = `${Math.round(weatherData.wind.speed)} ${currentUnit === 'metric' ? 'm/s' : 'mph'}`;
-    pressure.textContent = `${weatherData.main.pressure} hPa`;
-    
-    // Update sunrise and sunset times
-    const sunriseDate = new Date(weatherData.sys.sunrise * 1000);
-    const sunsetDate = new Date(weatherData.sys.sunset * 1000);
-    sunriseTime.textContent = formatTime(sunriseDate);
-    sunsetTime.textContent = formatTime(sunsetDate);
-    
-    // Update forecast
-    updateForecast(forecastData);
-    
-    // Update air quality
-    updateAirQuality(airQualityData);
-    
-    // Update UV index and temperature chart if one call data is available
-    if (oneCallData) {
-        updateUVIndex(oneCallData);
-        updateTemperatureChart(oneCallData);
-    } else {
-        // If one call data is not available, use dummy data for chart
-        const dummyData = generateDummyTemperatureData(weatherData.main.temp);
-        updateTemperatureChart({ hourly: dummyData });
-    }
-    
-    // Show main content
-    mainContent.classList.remove('hidden');
-}
-
-// Function to update forecast section
-function updateForecast(forecastData) {
-    forecastContainer.innerHTML = '';
-    
-    // Group forecast by day
-    const dailyForecasts = {};
-    forecastData.list.forEach(item => {
-        const date = new Date(item.dt * 1000);
-        const day = date.toISOString().split('T')[0];
-        
-        // Skip today
-        if (new Date().toISOString().split('T')[0] === day) return;
-        
-        // Take the forecast for 12:00 (noon) or the first available time for each day
-        if (!dailyForecasts[day] || Math.abs(date.getHours() - 12) < Math.abs(new Date(dailyForecasts[day].dt * 1000).getHours() - 12)) {
-            dailyForecasts[day] = item;
-        }
-    });
-    
-    // Convert to array and limit to 5 days
-    const forecasts = Object.values(dailyForecasts).slice(0, 5);
-    
-    // Create forecast items
-    forecasts.forEach(forecast => {
-        const date = new Date(forecast.dt * 1000);
-        const dayName = formatDay(date);
-        const icon = forecast.weather[0].icon;
-        const temp = Math.round(forecast.main.temp);
-        const description = forecast.weather[0].description;
-        
-        const forecastItem = document.createElement('div');
-        forecastItem.className = 'forecast-item';
-        forecastItem.innerHTML = `
-            <p class="forecast-date">${dayName}</p>
-            <img src="https://openweathermap.org/img/wn/${icon}.png" alt="${description}">
-            <p class="forecast-temp">${temp}°${currentUnit === 'metric' ? 'C' : 'F'}</p>
-            <p class="forecast-description">${description}</p>
-        `;
-        
-        forecastContainer.appendChild(forecastItem);
-    });
-}
-
-// Function to update air quality data
-function updateAirQuality(airQualityData) {
-    const aqi = airQualityData.list[0].main.aqi;
-    const aqiLabels = ['Good', 'Fair', 'Moderate', 'Poor', 'Very Poor'];
-    
-    // Set width of indicator (1-5 corresponds to 0-100%)
-    aqiIndicator.style.width = `${aqi * 20}%`;
-    aqiLevel.textContent = aqiLabels[aqi - 1] || 'Unknown';
-}
-
-// Function to update UV index
-function updateUVIndex(oneCallData) {
-    const uvi = oneCallData.current?.uvi || 0;
-    let uvCategory;
-    let uvPercentage;
-    
-    if (uvi < 3) {
-        uvCategory = 'Low';
-        uvPercentage = (uvi / 3) * 20;
-    } else if (uvi < 6) {
-        uvCategory = 'Moderate';
-        uvPercentage = 20 + ((uvi - 3) / 3) * 20;
-    } else if (uvi < 8) {
-        uvCategory = 'High';
-        uvPercentage = 40 + ((uvi - 6) / 2) * 20;
-    } else if (uvi < 11) {
-        uvCategory = 'Very High';
-        uvPercentage = 60 + ((uvi - 8) / 3) * 20;
-    } else {
-        uvCategory = 'Extreme';
-        uvPercentage = 80 + ((uvi - 11) / 5) * 20;
-    }
-    
-    // Cap at 100%
-    uvPercentage = Math.min(uvPercentage, 100);
-    
-    uvIndicator.style.width = `${Math.max(5, uvPercentage)}%`;
-    uvLevel.textContent = `${uvCategory} (${uvi.toFixed(1)})`;
-}
-
-// Function to update temperature chart
-function updateTemperatureChart(oneCallData) {
-    const chartCanvas = document.getElementById('temperature-chart');
-    const hourlyData = oneCallData.hourly || [];
-    
-    // Extract data for the next 24 hours
-    const labels = [];
-    const temperatures = [];
-    
-    for (let i = 0; i < Math.min(24, hourlyData.length); i++) {
-        const date = new Date(hourlyData[i].dt * 1000);
-        labels.push(formatTime(date));
-        temperatures.push(Math.round(hourlyData[i].temp));
-    }
-    
-    // If a chart already exists, destroy it
-    if (temperatureChart) {
-        temperatureChart.destroy();
-    }
-    
-    // Create new chart
-    temperatureChart = new Chart(chartCanvas, {
-        type: 'line',
-        data: {
-            labels: labels,
-            datasets: [{
-                label: `Temperature (°${currentUnit === 'metric' ? 'C' : 'F'})`,
-                data: temperatures,
-                backgroundColor: 'rgba(46, 134, 222, 0.2)',
-                borderColor: '#2e86de',
-                borderWidth: 2,
-                tension: 0.4,
-                pointRadius: 3,
-                pointBackgroundColor: '#ffffff',
-                pointBorderColor: '#2e86de',
-                fill: true
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false
-                },
-                tooltip: {
-                    mode: 'index',
-                    intersect: false
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: false,
-                    grid: {
-                        display: true,
-                        color: 'rgba(0, 0, 0, 0.05)'
-                    }
-                },
-                x: {
-                    grid: {
-                        display: false
-                    }
-                }
-            }
-        }
-    });
-}
-
-// Function to change temperature unit
-function changeUnit(unit) {
-    currentUnit = unit;
-    if (currentWeatherData) {
-        getWeatherByCity(currentWeatherData.name);
-    }
-}
-
-// Utility functions
-function showLoader() {
-    loader.classList.remove('hidden');
-    mainContent.classList.add('hidden');
-}
-
-function hideLoader() {
-    loader.classList.add('hidden');
-}
-
 function showError(message) {
-    errorMessage.classList.remove('hidden');
-    errorMessage.textContent = message;
+  elements.errorText.textContent = message;
+  elements.error.classList.remove('hidden');
+  elements.status.textContent = message;
+}
+function clearError() { elements.error.classList.add('hidden'); }
+
+async function searchPlace(query) {
+  const url = new URL(API.geocoding);
+  url.search = new URLSearchParams({ name: query, count: '1', language: 'en', format: 'json' });
+  const data = await getJson(url);
+  const result = data.results?.[0];
+  if (!result) throw new Error(`We couldn't find “${query}”. Try a city or town name.`);
+  return { name: result.name, country: result.country || '', admin1: result.admin1 || '', latitude: result.latitude, longitude: result.longitude };
 }
 
-function hideError() {
-    errorMessage.classList.add('hidden');
+function forecastUrl(place) {
+  const params = new URLSearchParams({
+    latitude: String(place.latitude), longitude: String(place.longitude),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure',
+    hourly: 'temperature_2m,precipitation_probability,weather_code',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max',
+    forecast_days: '6', timezone: 'auto', temperature_unit: unit,
+    wind_speed_unit: unit === 'celsius' ? 'kmh' : 'mph', precipitation_unit: unit === 'celsius' ? 'mm' : 'inch'
+  });
+  return `${API.forecast}?${params}`;
 }
 
-function formatDate(date) {
-    return date.toLocaleDateString(undefined, {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-    });
-}
-
-function formatTime(date) {
-    return date.toLocaleTimeString(undefined, {
-        hour: '2-digit',
-        minute: '2-digit'
-    });
-}
-
-function formatDay(date) {
-    return date.toLocaleDateString(undefined, { weekday: 'long' });
-}
-
-function generateDummyTemperatureData(baseTemp) {
-    const dummyData = [];
-    for (let i = 0; i < 24; i++) {
-        dummyData.push({
-            dt: Date.now() / 1000 + i * 3600,
-            temp: baseTemp + Math.sin(i / 3) * 3
-        });
+async function loadWeather(place) {
+  selectedPlace = place;
+  const requestId = ++activeRequest;
+  clearError();
+  setLoading(true);
+  elements.status.textContent = `Loading weather for ${place.name}.`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const airUrl = new URL(API.airQuality);
+    airUrl.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), current: 'us_aqi,european_aqi,pm2_5,pm10', timezone: 'auto' });
+    const [forecastResult, airResult] = await Promise.allSettled([
+      getJson(forecastUrl(place), controller.signal), getJson(airUrl, controller.signal)
+    ]);
+    if (requestId !== activeRequest) return;
+    if (forecastResult.status === 'rejected') throw forecastResult.reason;
+    renderWeather(forecastResult.value, place);
+    if (airResult.status === 'fulfilled') {
+      renderAirQuality(airResult.value);
+      airQualityAvailable = true;
+    } else {
+      renderAirQuality(null);
+      airQualityAvailable = false;
     }
-    return dummyData;
+    elements.main.classList.remove('hidden');
+    elements.status.textContent = `Weather loaded for ${place.name}.`;
+    elements.updated.textContent = 'Updated just now';
+    clearError();
+  } catch (error) {
+    if (requestId !== activeRequest) return;
+    const message = error.name === 'AbortError' ? 'The weather request took too long. Check your connection and try again.' : error.message || 'Unable to load weather. Please try again.';
+    showError(message);
+    if (!elements.main.classList.contains('hidden')) elements.status.textContent = `Couldn't refresh weather. ${message}`;
+  } finally {
+    clearTimeout(timer);
+    if (requestId === activeRequest) setLoading(false);
+  }
 }
+
+function renderWeather(data, place) {
+  const current = data.current;
+  const daily = data.daily;
+  const nowWeather = weatherFor(current.weather_code, current.is_day === 1);
+  const labelParts = [place.admin1, place.country].filter(Boolean);
+  elements.city.textContent = place.name;
+  elements.location.textContent = labelParts.join(', ') || 'Selected location';
+  elements.date.textContent = weekday(current.time?.split('T')[0], { weekday: 'long', month: 'long', day: 'numeric' });
+  elements.temperature.textContent = `${formatTemperature(current.temperature_2m)}${temperatureUnit()}`;
+  elements.description.textContent = nowWeather.label;
+  elements.feels.textContent = `${formatTemperature(current.apparent_temperature)}${temperatureUnit()}`;
+  elements.icon.className = `fa-solid ${nowWeather.icon}`;
+  elements.hero.dataset.condition = nowWeather.condition;
+  elements.localTime.textContent = formatClock(current.time);
+  elements.humidity.textContent = `${safeNumber(current.relative_humidity_2m)}%`;
+  elements.wind.textContent = `${safeNumber(current.wind_speed_10m)} ${unit === 'celsius' ? 'km/h' : 'mph'}`;
+  elements.pressure.textContent = `${safeNumber(current.surface_pressure)} hPa`;
+  elements.rain.textContent = `${safeNumber(data.hourly?.precipitation_probability?.[0])}%`;
+  elements.sunrise.textContent = formatClock(daily.sunrise?.[0]);
+  elements.sunset.textContent = formatClock(daily.sunset?.[0]);
+  elements.advice.textContent = makeAdvice(current, data.hourly);
+  renderHourly(data.hourly, current.time);
+  renderForecast(daily);
+  renderFavoriteButton();
+}
+
+function makeAdvice(current, hourly) {
+  const chance = Number(hourly?.precipitation_probability?.[0]);
+  const code = Number(current.weather_code);
+  if ([61, 63, 65, 80, 81, 82, 95, 96, 99].includes(code) || chance >= 60) return 'Rain is in the forecast — a light layer might come in handy.';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'Bundle up if you’re heading outside.';
+  if (Number(current.is_day) === 1 && Number(current.temperature_2m) >= (unit === 'celsius' ? 28 : 82)) return 'It’s a warm one — remember to stay hydrated.';
+  if ([0, 1, 2].includes(code)) return 'A lovely time to get outside.';
+  return 'Here’s what the weather has in store for you.';
+}
+
+function renderHourly(hourly, currentTime) {
+  if (!hourly?.time?.length) { elements.hourly.textContent = 'Hourly forecast unavailable.'; return; }
+  let start = hourly.time.findIndex((time) => time >= currentTime);
+  if (start < 0) start = 0;
+  const end = Math.min(start + 8, hourly.time.length);
+  elements.hourly.replaceChildren();
+  for (let index = start; index < end; index++) {
+    const type = weatherFor(hourly.weather_code[index]);
+    const card = document.createElement('article');
+    card.className = 'hour-card';
+    const timeLabel = index === start ? 'Now' : formatClock(hourly.time[index]).replace(' ', '');
+    const rain = Number(hourly.precipitation_probability?.[index]);
+    card.innerHTML = `<span class="hour-time">${escapeHtml(timeLabel)}</span><i class="fa-solid ${type.icon}" aria-label="${escapeHtml(type.label)}" title="${escapeHtml(type.label)}"></i><strong class="hour-temp">${escapeHtml(formatTemperature(hourly.temperature_2m[index]))}${temperatureUnit()}</strong><span class="hour-rain"><i class="fa-solid fa-droplet" aria-hidden="true"></i> ${Number.isFinite(rain) ? `${rain}%` : '—'}</span>`;
+    elements.hourly.append(card);
+  }
+}
+
+function renderForecast(daily) {
+  if (!daily?.time?.length) { elements.forecast.textContent = 'Forecast unavailable.'; return; }
+  elements.forecast.replaceChildren();
+  const count = Math.min(5, daily.time.length);
+  for (let index = 1; index < count; index++) {
+    const type = weatherFor(daily.weather_code[index]);
+    const row = document.createElement('div');
+    row.className = 'forecast-row';
+    row.innerHTML = `<span class="forecast-day">${escapeHtml(weekday(daily.time[index]))}</span><i class="fa-solid ${type.icon}" aria-label="${escapeHtml(type.label)}" title="${escapeHtml(type.label)}"></i><span class="forecast-summary">${escapeHtml(type.label)}</span><span class="forecast-temps"><strong>${escapeHtml(formatTemperature(daily.temperature_2m_max[index]))}</strong><span>${escapeHtml(formatTemperature(daily.temperature_2m_min[index]))}</span></span>`;
+    elements.forecast.append(row);
+  }
+}
+
+function renderAirQuality(data) {
+  if (!data?.current) {
+    elements.aqi.textContent = '—';
+    elements.aqiLevel.textContent = 'Unavailable';
+    elements.aqiLevel.style.background = '#f0f2f5';
+    elements.aqiLevel.style.color = '#8290a5';
+    elements.aqiIndicator.style.marginLeft = '0%';
+    elements.pm25.textContent = '— μg/m³';
+    elements.pm10.textContent = '— μg/m³';
+    elements.airNote.textContent = 'Air quality readings are temporarily unavailable.';
+    return;
+  }
+  const current = data.current;
+  const aqi = Number(current.us_aqi);
+  const categories = [
+    { max: 50, label: 'Good', color: '#e9f7ef', text: '#3b9661' },
+    { max: 100, label: 'Moderate', color: '#fff5df', text: '#a77921' },
+    { max: 150, label: 'Sensitive groups', color: '#fff0e4', text: '#b66b31' },
+    { max: 200, label: 'Unhealthy', color: '#fff0ef', text: '#b65149' },
+    { max: 300, label: 'Very unhealthy', color: '#f5efff', text: '#7655a8' },
+    { max: Infinity, label: 'Hazardous', color: '#fcecf2', text: '#a54668' }
+  ];
+  const category = categories.find((item) => aqi <= item.max) || categories[0];
+  elements.aqi.textContent = Number.isFinite(aqi) ? String(Math.round(aqi)) : '—';
+  elements.aqiLevel.textContent = category.label;
+  elements.aqiLevel.style.background = category.color;
+  elements.aqiLevel.style.color = category.text;
+  elements.aqiIndicator.style.marginLeft = `${Math.max(0, Math.min(100, (aqi / 300) * 100))}%`;
+  elements.pm25.textContent = `${safeNumber(current.pm2_5, 1)} μg/m³`;
+  elements.pm10.textContent = `${safeNumber(current.pm10, 1)} μg/m³`;
+  elements.airNote.textContent = Number.isFinite(Number(current.european_aqi)) ? `European AQI ${Math.round(Number(current.european_aqi))} · Modelled estimate` : 'Modelled air quality estimate.';
+}
+
+function getFavorites() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter((place) => place && typeof place.name === 'string' && Number.isFinite(Number(place.latitude)) && Number.isFinite(Number(place.longitude))).slice(0, 5) : [];
+  } catch { return []; }
+}
+function saveFavorites(favorites) {
+  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites.slice(0, 5))); }
+  catch { elements.status.textContent = 'Your browser could not save this place.'; }
+}
+function isFavorite(place) {
+  return getFavorites().some((saved) => Number(saved.latitude) === Number(place.latitude) && Number(saved.longitude) === Number(place.longitude));
+}
+function renderFavoriteButton() {
+  const saved = isFavorite(selectedPlace);
+  elements.favorite.classList.toggle('is-saved', saved);
+  elements.favorite.setAttribute('aria-label', saved ? 'Remove this place from saved places' : 'Save this place');
+  elements.favorite.title = saved ? 'Remove from saved places' : 'Save this place';
+  elements.favorite.innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark" aria-hidden="true"></i>`;
+}
+function renderFavorites() {
+  const favorites = getFavorites();
+  elements.favorites.replaceChildren();
+  elements.savedEmpty.classList.toggle('hidden', favorites.length > 0);
+  favorites.forEach((place) => {
+    const button = document.createElement('button');
+    button.className = 'favorite-chip';
+    button.type = 'button';
+    button.innerHTML = `<i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>${escapeHtml(place.name)}</span>`;
+    button.addEventListener('click', () => loadWeather(place));
+    elements.favorites.append(button);
+  });
+}
+
+async function handleSearch(event) {
+  event.preventDefault();
+  const query = elements.search.value.trim();
+  if (!query) { elements.search.focus(); return; }
+  elements.search.disabled = true;
+  try {
+    const place = await searchPlace(query);
+    elements.search.value = '';
+    await loadWeather(place);
+  } catch (error) {
+    showError(error.message || 'Could not find that place. Please try another city.');
+  } finally { elements.search.disabled = false; }
+}
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) { showError('Location is not supported by this browser. Search for a city instead.'); return; }
+  clearError();
+  elements.status.textContent = 'Requesting your location…';
+  elements.locate.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      elements.locate.disabled = false;
+      loadWeather({ name: 'Your location', country: '', latitude: position.coords.latitude, longitude: position.coords.longitude });
+    },
+    (error) => {
+      elements.locate.disabled = false;
+      const message = error.code === error.PERMISSION_DENIED ? 'Location access was declined. Search for a city instead.' : 'Could not determine your location. Check your connection or search for a city.';
+      showError(message);
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+  );
+}
+
+function changeUnit(nextUnit) {
+  if (unit === nextUnit) return;
+  unit = nextUnit;
+  elements.celsius.classList.toggle('active', unit === 'celsius');
+  elements.fahrenheit.classList.toggle('active', unit === 'fahrenheit');
+  elements.celsius.setAttribute('aria-pressed', String(unit === 'celsius'));
+  elements.fahrenheit.setAttribute('aria-pressed', String(unit === 'fahrenheit'));
+  loadWeather(selectedPlace);
+}
+
+function toggleFavorite() {
+  const favorites = getFavorites();
+  const existing = favorites.findIndex((place) => Number(place.latitude) === Number(selectedPlace.latitude) && Number(place.longitude) === Number(selectedPlace.longitude));
+  if (existing >= 0) favorites.splice(existing, 1);
+  else {
+    if (favorites.length >= 5) favorites.shift();
+    favorites.push({ ...selectedPlace });
+  }
+  saveFavorites(favorites);
+  renderFavorites();
+  renderFavoriteButton();
+}
+
+function start() {
+  renderFavorites();
+  elements.form.addEventListener('submit', handleSearch);
+  elements.locate.addEventListener('click', useCurrentLocation);
+  elements.celsius.addEventListener('click', () => changeUnit('celsius'));
+  elements.fahrenheit.addEventListener('click', () => changeUnit('fahrenheit'));
+  elements.favorite.addEventListener('click', toggleFavorite);
+  elements.retry.addEventListener('click', () => loadWeather(selectedPlace));
+  loadWeather(selectedPlace);
+  refreshTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      elements.updated.textContent = 'Refreshing…';
+      loadWeather(selectedPlace);
+    }
+  }, 15 * 60 * 1000);
+  window.addEventListener('beforeunload', () => clearInterval(refreshTimer), { once: true });
+}
+
+document.addEventListener('DOMContentLoaded', start);
