@@ -1,0 +1,6 @@
+/* Use the bundled, animated amCharts weather SVGs for all forecast icons. */
+.weather-art .hero-weather-icon{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 16px 16px rgba(42,70,111,.13));animation:weather-icon-float 5s ease-in-out infinite}
+.hour-card .weather-icon-small{width:37px;height:37px;object-fit:contain}
+.forecast-row .weather-icon-tiny{width:27px;height:27px;object-fit:contain;justify-self:center}
+@keyframes weather-icon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){.weather-art .hero-weather-icon{animation:none}}
