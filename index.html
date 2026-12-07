@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9f2ff">
-  <meta name="description" content="Beautiful, live weather for your location or any city around the world.">
-  <title>Weatherly — your day, in forecast</title>
+  <meta name="theme-color" content="#101a32">
+  <meta name="description" content="A living forecast for wherever the day takes you.">
+  <title>Weatherly — your day, in motion</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="weather.js" defer></script>
 </head>
-<body data-sky="clear-cool">
+<body data-sky="clear">
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Weatherly home"><span class="brand-mark"><i class="fa-solid fa-cloud-sun" aria-hidden="true"></i></span><span>weatherly<span class="brand-dot">.</span></span></a>
@@ -29,7 +29,10 @@
       </div>
     </header>
 
-    <section class="saved-row" aria-label="Saved places"><span class="saved-label"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> PINNED</span><div id="favorites-list" class="favorites-list"></div><span id="saved-empty" class="saved-empty">Pin a city to keep it close</span></section>
+    <div class="utility-row">
+      <div class="saved-row" aria-label="Saved places"><span class="saved-label"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> PINNED</span><div id="favorites-list" class="favorites-list"></div><span id="saved-empty" class="saved-empty">Pin a city to keep it close</span></div>
+      <button id="notification-button" class="notification-button" type="button"><i class="fa-regular fa-bell" aria-hidden="true"></i><span>Turn on alerts</span></button>
+    </div>
 
     <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
     <div id="error-message" class="error-message hidden" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span id="error-text">We couldn't load the weather.</span><button id="retry-button" type="button">Try again</button></div>
@@ -37,7 +40,7 @@
 
     <main id="main-content" class="dashboard hidden" aria-busy="false">
       <section id="weather-hero" class="weather-hero" data-condition="clear" data-time="day" data-warmth="cool" aria-labelledby="city-name">
-        <div class="hero-sky" aria-hidden="true"><span class="sky-orb orb-one"></span><span class="sky-orb orb-two"></span><span class="sky-star star-one">✦</span><span class="sky-star star-two">✦</span><span class="sky-star star-three">·</span></div>
+        <div class="hero-sky" aria-hidden="true"><span class="sky-glow"></span><span class="sky-cloud cloud-a"></span><span class="sky-cloud cloud-b"></span><span class="sky-star star-a">✦</span><span class="sky-star star-b">✦</span></div>
         <div class="hero-copy">
           <div class="location-line"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="location-label">Your location</span><button id="favorite-button" class="favorite-button" type="button" aria-label="Pin this city" title="Pin this city"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button></div>
           <h1 id="city-name">Nairobi</h1>
@@ -49,6 +52,11 @@
         <div class="hero-footer"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> LOCAL TIME <strong id="local-time">--:--</strong></span><span id="updated-at">Live forecast</span></div>
       </section>
 
+      <section class="alerts-panel" aria-labelledby="alerts-title">
+        <div class="alerts-heading"><span class="alert-pulse"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><div><p class="eyebrow">A HEADS-UP FROM THE SKY</p><h2 id="alerts-title">Weather alerts</h2></div><span id="alert-count" class="alert-count">0</span></div>
+        <div id="alert-list" class="alert-list" aria-live="polite"><p class="no-alerts">All clear — no weather alerts right now.</p></div>
+      </section>
+
       <section class="section-block hourly-section" aria-labelledby="hourly-title"><div class="section-heading"><div><p class="eyebrow">A LITTLE LOOK AHEAD</p><h2 id="hourly-title">The next few hours</h2></div><span class="section-note">Scroll to explore <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div><div id="hourly-container" class="hourly-list" aria-live="polite"></div></section>
 
       <div class="content-grid">
@@ -56,10 +64,10 @@
         <div class="side-panels">
           <section class="panel details-panel" aria-labelledby="details-title"><div class="section-heading"><div><p class="eyebrow">THE LITTLE DETAILS</p><h2 id="details-title">Right now</h2></div><i class="fa-solid fa-wand-magic-sparkles heading-icon" aria-hidden="true"></i></div>
             <div class="detail-grid">
-              <article class="detail-card"><span class="detail-icon humidity-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><div><span class="detail-label">Humidity</span><strong id="humidity">--%</strong></div></article>
-              <article class="detail-card"><span class="detail-icon wind-icon"><i class="fa-solid fa-wind" aria-hidden="true"></i></span><div><span class="detail-label">Wind</span><strong id="wind-speed">--</strong></div></article>
-              <article class="detail-card"><span class="detail-icon rain-icon"><i class="fa-solid fa-cloud-showers-heavy" aria-hidden="true"></i></span><div><span class="detail-label">Chance of rain</span><strong id="rain-chance">--%</strong></div></article>
-              <article class="detail-card"><span class="detail-icon pressure-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span><div><span class="detail-label">Pressure</span><strong id="pressure">-- hPa</strong></div></article>
+              <article class="detail-card"><span class="detail-icon humidity-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><div><span class="detail-label">Humidity</span><strong id="humidity">--%</strong><span id="humidity-note" class="detail-note">Air moisture</span></div></article>
+              <article class="detail-card"><span class="detail-icon wind-icon"><i class="fa-solid fa-wind" aria-hidden="true"></i></span><div><span class="detail-label">Wind</span><strong id="wind-speed">--</strong><span id="wind-note" class="detail-note">A gentle breeze</span></div></article>
+              <article class="detail-card"><span class="detail-icon rain-icon"><i class="fa-solid fa-cloud-showers-heavy" aria-hidden="true"></i></span><div><span class="detail-label">Chance of rain</span><strong id="rain-chance">--%</strong><span class="detail-note">Coming hour</span></div></article>
+              <article class="detail-card"><span class="detail-icon pressure-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span><div><span class="detail-label">Pressure</span><strong id="pressure">-- hPa</strong><span class="detail-note">At your location</span></div></article>
             </div>
             <div class="sun-times"><div><span class="sun-icon sunrise"><i class="fa-solid fa-sun" aria-hidden="true"></i></span><span><small>Sunrise</small><strong id="sunrise-time">--:--</strong></span></div><span class="sun-divider" aria-hidden="true"></span><div><span class="sun-icon sunset"><i class="fa-solid fa-moon" aria-hidden="true"></i></span><span><small>Sunset</small><strong id="sunset-time">--:--</strong></span></div></div>
           </section>
@@ -67,6 +75,7 @@
         </div>
       </div>
     </main>
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
     <footer class="app-footer"><span>A little sunshine, wherever you are.</span><span>Live weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Open data, no API key</span></footer>
   </div>
 </body>
