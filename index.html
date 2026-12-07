@@ -28,45 +28,27 @@
         <div class="unit-toggle" role="group" aria-label="Temperature units"><button id="celsius" type="button" class="active" aria-pressed="true">°C</button><button id="fahrenheit" type="button" aria-pressed="false">°F</button></div>
       </div>
     </header>
-
     <div class="utility-row">
       <div class="saved-row" aria-label="Saved places"><span class="saved-label"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> PINNED</span><div id="favorites-list" class="favorites-list"></div><span id="saved-empty" class="saved-empty">Pin a city to keep it close</span></div>
       <button id="notification-button" class="notification-button" type="button"><i class="fa-regular fa-bell" aria-hidden="true"></i><span>Turn on alerts</span></button>
     </div>
-
     <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
     <div id="error-message" class="error-message hidden" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span id="error-text">We couldn't load the weather.</span><button id="retry-button" type="button">Try again</button></div>
-    <div id="loader" class="loader hidden" role="status"><span class="loader-orb"></span><span>Finding your forecast…</span></div>
-
-    <main id="main-content" class="dashboard hidden" aria-busy="false">
+    <div id="loader" class="loader" role="status"><span class="loader-orb"></span><span>Finding your forecast…</span></div>
+    <!-- Keep the forecast dashboard visible while the weather service is loading or retrying. -->
+    <main id="main-content" class="dashboard" aria-busy="true">
       <section id="weather-hero" class="weather-hero" data-condition="clear" data-time="day" data-warmth="cool" aria-labelledby="city-name">
         <div class="hero-sky" aria-hidden="true"><span class="sky-glow"></span><span class="sky-cloud cloud-a"></span><span class="sky-cloud cloud-b"></span><span class="sky-star star-a">✦</span><span class="sky-star star-b">✦</span></div>
-        <div class="hero-copy">
-          <div class="location-line"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="location-label">Your location</span><button id="favorite-button" class="favorite-button" type="button" aria-label="Pin this city" title="Pin this city"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button></div>
-          <h1 id="city-name">Nairobi</h1>
-          <p id="current-date" class="hero-date">Your local forecast</p>
-          <div class="hero-temperature"><span id="temperature">--°</span><div class="hero-condition"><span id="weather-description">Checking the sky</span><span class="feels-line">Feels like <span id="feels-like">--°</span></span></div></div>
-          <p id="weather-advice" class="weather-advice">A little look at what’s ahead.</p>
-        </div>
+        <div class="hero-copy"><div class="location-line"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="location-label">Your location</span><button id="favorite-button" class="favorite-button" type="button" aria-label="Pin this city"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button></div><h1 id="city-name">Nairobi</h1><p id="current-date" class="hero-date">Loading your local forecast…</p><div class="hero-temperature"><span id="temperature">--°</span><div class="hero-condition"><span id="weather-description">Checking the sky</span><span class="feels-line">Feels like <span id="feels-like">--°</span></span></div></div><p id="weather-advice" class="weather-advice">Your forecast will appear here shortly.</p></div>
         <div id="weather-art" class="weather-art" role="img" aria-label="Current weather illustration"></div>
-        <div class="hero-footer"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> LOCAL TIME <strong id="local-time">--:--</strong></span><span id="updated-at">Live forecast</span></div>
+        <div class="hero-footer"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> LOCAL TIME <strong id="local-time">--:--</strong></span><span id="updated-at">Connecting to weather service…</span></div>
       </section>
-
-      <section class="alerts-panel" aria-labelledby="alerts-title">
-        <div class="alerts-heading">
-          <span class="alert-pulse"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
-          <div><p class="eyebrow">A HEADS-UP FROM THE SKY</p><h2 id="alerts-title">Weather alerts</h2></div>
-          <span id="alert-count" class="alert-count">0</span>
-        </div>
-        <div id="alert-list" class="alert-list" aria-live="polite"><p class="no-alerts"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> All clear — no weather alerts right now.</p></div>
-      </section>
-
+      <section class="alerts-panel" aria-labelledby="alerts-title"><div class="alerts-heading"><span class="alert-pulse"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><div><p class="eyebrow">A HEADS-UP FROM THE SKY</p><h2 id="alerts-title">Weather alerts</h2></div><span id="alert-count" class="alert-count">0</span></div><div id="alert-list" class="alert-list" aria-live="polite"><p class="no-alerts">Forecast alerts will appear here.</p></div></section>
       <section class="section-block hourly-section" aria-labelledby="hourly-title"><div class="section-heading"><div><p class="eyebrow">A LITTLE LOOK AHEAD</p><h2 id="hourly-title">The next few hours</h2></div><span class="section-note">Scroll to explore <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div><div id="hourly-container" class="hourly-list" aria-live="polite"></div></section>
-
       <div class="content-grid">
-        <section class="panel forecast-panel" aria-labelledby="forecast-title"><div class="section-heading"><div><p class="eyebrow">SAVE ROOM FOR THE WEEK</p><h2 id="forecast-title">Coming up</h2></div><i class="fa-regular fa-calendar-days heading-icon" aria-hidden="true"></i></div><div id="forecast-container" class="forecast-list"></div></section>
+        <section class="panel forecast-panel" aria-labelledby="forecast-title"><div class="section-heading"><div><p class="eyebrow">SAVE ROOM FOR THE WEEK</p><h2 id="forecast-title">Coming up</h2></div></div><div id="forecast-container" class="forecast-list"></div></section>
         <div class="side-panels">
-          <section class="panel details-panel" aria-labelledby="details-title"><div class="section-heading"><div><p class="eyebrow">THE LITTLE DETAILS</p><h2 id="details-title">Right now</h2></div><i class="fa-solid fa-wand-magic-sparkles heading-icon" aria-hidden="true"></i></div>
+          <section class="panel details-panel" aria-labelledby="details-title"><div class="section-heading"><div><p class="eyebrow">THE LITTLE DETAILS</p><h2 id="details-title">Right now</h2></div></div>
             <div class="detail-grid">
               <article class="detail-card"><span class="detail-icon humidity-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><div><span class="detail-label">Humidity</span><strong id="humidity">--%</strong><span id="humidity-note" class="detail-note">Air moisture</span></div></article>
               <article class="detail-card"><span class="detail-icon wind-icon"><i class="fa-solid fa-wind" aria-hidden="true"></i></span><div><span class="detail-label">Wind</span><strong id="wind-speed">--</strong><span id="wind-note" class="detail-note">A gentle breeze</span></div></article>
